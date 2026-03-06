@@ -458,11 +458,22 @@ do
         local files = utils.readdir(album.dir)
         if not files then return end
         table.sort(files)
-        for i, file in ipairs(files) do
-            file = album.dir .. "/" .. file
-            files[i] = string.format("%%%i%%%s", string.len(file), file)
+        local is_audio = function(str)
+            local extension = str:match("^.+%.(%w+)$")
+            return extension == 'flac'
+                or extension == 'alac'
+                or extension == 'mp3'
+                or extension == 'opus'
+                or extension == 'vorbis'
         end
-        send_to_server({"loadfile", "edl://" .. table.concat(files, ';'), "append-play"})
+        out = {}
+        for i, file in ipairs(files) do
+            if is_audio(file) then
+                file = album.dir .. "/" .. file
+                out[#out + 1] = string.format("%%%i%%%s", string.len(file), file)
+            end
+        end
+        send_to_server({"loadfile", "edl://" .. table.concat(out, ';'), "append-play"})
     end
 
 
