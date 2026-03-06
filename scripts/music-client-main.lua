@@ -173,16 +173,18 @@ do
         table.sort(artists)
         for _, artist in ipairs(artists) do
             local yearalbums = utils.readdir(g_root_dir .. "/" .. artist)
-            table.sort(yearalbums)
-            for _, yearalbum in ipairs(yearalbums) do
-                local year, album = string.match(yearalbum, "^(%d+) %- (.*)$")
-                if year ~= nil and album ~= nil then
-                    albums[#albums + 1] = {
-                        artist = string.gsub(artist, '\\', '/'),
-                        album = string.gsub(album, '\\', '/'),
-                        year = year,
-                        dir = string.format("%s/%s/%s", g_root_dir, artist, yearalbum)
-                    }
+            if yearalbums then
+                table.sort(yearalbums)
+                for _, yearalbum in ipairs(yearalbums) do
+                    local year, album = string.match(yearalbum, "^(%d+) %- (.*)$")
+                    if year ~= nil and album ~= nil then
+                        albums[#albums + 1] = {
+                            artist = string.gsub(artist, '\\', '/'),
+                            album = string.gsub(album, '\\', '/'),
+                            year = year,
+                            dir = string.format("%s/%s/%s", g_root_dir, artist, yearalbum)
+                        }
+                    end
                 end
             end
         end
