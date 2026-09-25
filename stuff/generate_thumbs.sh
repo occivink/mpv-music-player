@@ -13,5 +13,6 @@ for f in "$in_dir/"*; do
     out="${out%.*}" # remove ext
     out="${out_dir}/${out}_${w}_${h}" #
     if [ -f "$out" ]; then continue; fi
+    echo $f
     ffmpeg -i "$f" -vf 'scale=w='$w':h='$h -y -f rawvideo -pix_fmt bgra -c:v rawvideo -frames:v 1 -loglevel quiet "$out"
 done

@@ -1633,6 +1633,7 @@ do
 
     local lyrics = {}
     local offset = 0
+    local cur_lyric_idx = nil
     local max_offset = 0
     local autoscrolling = true
     local track_start = 0
@@ -1654,34 +1655,77 @@ do
             return
         end
         local a = assdraw.ass_new()
-        a:new_event()
         local fmt = string.format('{\\fs%i\\an8\\bord0\\shad0\\clip(%d,%d,%d,%d)}',
             text_size, position[1], position[2], position[1] + size[1], position[2] + size[2]
         )
-        -- TODO don't draw unnecessary things
-        for i, l in ipairs(lyrics) do
-            a:new_event()
-            a:pos(position[1] + size[1] / 2, position[2] - offset + (i - 1) * text_size)
-            a:append(fmt .. l)
+
+        local y_pos = position[2] + 1 * text_size
+        a:new_event()
+        a:pos(position[1] + size[1] / 2, y_pos)
+        local lyric = lyrics[cur_lyric_idx]
+        local time_pos = time_pos_coarse - track_start
+        if time_pos >= lyric.ts1 and time_pos <= lyric.ts2 then
+            a:append(fmt .. '{\\b1\\1cffffff}' .. lyric.text)
+        else
+            a:append(fmt .. '{\\1ccccccc}' .. lyric.text)
         end
+        local i = -1
+        while true do
+            if (cur_lyric_idx + i) < 1 then break end
+            if (y_pos + i * text_size) < position[2] then break end
+            a:new_event()
+            a:pos(position[1] + size[1] / 2, y_pos + i * text_size)
+            a:append(fmt .. '{\\1ccccccc}' .. lyrics[cur_lyric_idx + i].text)
+            i = i - 1
+        end
+        i = 1
+        while true do
+            if (cur_lyric_idx + i) > #lyrics then break end
+            if (y_pos + i * text_size) > (position[2] + size[2]) then break end
+            a:new_event()
+            a:pos(position[1] + size[1] / 2, y_pos + i * text_size)
+            a:append(fmt .. '{\\1ccccccc}' .. lyrics[cur_lyric_idx + i].text)
+            i = i + 1
+        end
+
         ass_text.text = a.text
         ass_changed = true
     end
 
     local function autoscroll()
-        if not time_pos_coarse or time_pos_coarse == -1 then return end
-        -- don't autoscroll during [0, grace_period] and [end - grace_period, end]
-        local grace_period = math.max(track_length / 15, player_opts.lyrics_min_grace_period)
-        local pos = time_pos_coarse - track_start
-        if pos < grace_period then
-            normalized = 0
-        elseif pos > (track_length - grace_period) then
-            normalized = 1
-        else
-            normalized = (pos - grace_period) / (track_length - 2 * grace_period)
+        if not time_pos_coarse or time_pos_coarse == -1 or #lyrics == 0 then
+            cur_lyric_idx = nil
+            redraw_lyrics()
+            return
         end
-        offset = normalized * max_offset
-        redraw_lyrics()
+        local changed = false
+        if not cur_lyric_idx then
+            changed = true
+            cur_lyric_idx = 1
+        end
+        local time_pos = time_pos_coarse - track_start
+        local cur_lyric = lyrics[cur_lyric_idx]
+        if time_pos > cur_lyric.ts1 then
+            -- need to go forwards (maybe?)
+            while true do
+                if (cur_lyric_idx + 1) > #lyrics then break end
+                if lyrics[cur_lyric_idx + 1].ts1 > time_pos then break end
+                cur_lyric_idx = cur_lyric_idx + 1
+                changed = true
+            end
+        else
+            -- need to go backwards
+            while true do
+                if cur_lyric_idx == 1 then break end
+                cur_lyric_idx = cur_lyric_idx - 1
+                changed = true
+                if lyrics[cur_lyric_idx].ts1 < time_pos and
+                   lyrics[cur_lyric_idx + 1].ts1 > time_pos then break end
+            end
+        end
+        if changed then
+            redraw_lyrics()
+        end
     end
 
     local function current_lyrics_filepath()
@@ -1700,18 +1744,13 @@ do
         else
             tl = chapters[chap + 1].time - chapters[chap].time
         end
-        local title = string.match(chapters[chap].title, ".*/(%d+ .*)%..-")
-        local lyrics_path = string.format("%s/%s - %s/%s.lyr",
-            g_lyrics_dir,
-            album.artist,
-            album.album,
-            title)
-        return lyrics_path, ts, tl
+        return string.format("%s/%02d.ass", album.dir, chap), ts, tl
     end
 
     local function fetch_lyrics()
         offset = 0
         lyrics = {}
+        cur_lyric_idx = nil
         local path, ts, tl = current_lyrics_filepath()
         if not path then
             redraw_lyrics()
@@ -1724,12 +1763,22 @@ do
             msg.warn("Cannot find lyrics file")
             return
         end
-        lyrics[1] = ''
-        for line in string.gmatch(f:read("*all"), "([^\n]*)\n") do
-            lyrics[#lyrics + 1] = line
+        for line in f:lines() do
+            h1, m1, s1, ds1, h2, m2, s2, ds2, text = string.match(line, "Dialogue: .-,(%d):(%d%d):(%d%d).(%d%d),(%d):(%d%d):(%d%d).(%d%d),.-,.-,.-,.-,.-,.-,(.*)")
+            if h1 then
+                ts1 = 3600 * h1 + 60 * m1 + s1 + ds1 / 100
+                ts2 = 3600 * h2 + 60 * m2 + s2 + ds2 / 100
+                if #lyrics > 0 then
+                    prev = lyrics[#lyrics].ts2
+                    -- TODO tweak constants
+                    if ts1 > prev + 5 then
+                        lyrics[#lyrics + 1] = {ts1 = prev + 3, ts2 = ts1, text = ''}
+                    end
+                end
+                lyrics[#lyrics + 1] = {ts1 = ts1, ts2 = ts2, text = text}
+            end
         end
         f:close()
-        lyrics[#lyrics + 1] = ''
         autoscrolling = true
         max_offset = math.max(0, #lyrics * text_size - size[2])
         autoscroll()
@@ -1737,6 +1786,7 @@ do
 
     local function clear_lyrics()
         lyrics = {}
+        cur_lyric_idx = nil
         redraw_lyrics()
     end
 
