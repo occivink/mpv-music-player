@@ -1981,10 +1981,6 @@ function set_active_layout(layout)
         end
         comp.set_active(false)
     end
-    if not focused_component and #components > 0 then
-        components[1].set_focus(true)
-        focused_component = components[1]
-    end
 end
 
 function focus_next_component(backwards)
@@ -2093,14 +2089,18 @@ mp.register_idle(function()
         mouse_moved = false
         local x, y = mp.get_mouse_pos()
         local comp = component_from_pos(x, y)
-        if comp then
-            if comp ~= focused_component then
-                if focused_component then
-                    focused_component.set_focus(false)
-                end
+
+        if focused_component ~= comp then
+            if focused_component then
+                focused_component.set_focus(false)
+                focused_component = nil
+            end
+            if comp then
                 focused_component = comp
                 focused_component.set_focus(true)
             end
+        end
+        if comp then
             comp.mouse_move(x, y)
         end
     end
