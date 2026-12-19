@@ -1051,27 +1051,27 @@ do
     local function set_waveform()
         local _, album = album_from_path(properties["path"])
         if active and album then
-            local filepath = string.format("%s/%d - %s.png",
+            local filepath = string.format("%s/%d - %s.json",
                 g_waveforms_dir, album.year, string.gsub(album.album, ':', '\\:'))
-            if file_exists(filepath) then
-                mp.commandv("loadfile", filepath, "replace")
-                return
-            else
-                msg.warn("Cannot find waveform")
+            local f = io.open(filepath, "r")
+            if f then
+                local data = f:read("*all")
+                f:close()
+                local json = utils.parse_json(data)
+                samples = json["samples"]
             end
         end
-        mp.commandv("playlist-remove", "current")
     end
 
-    local function set_waveform_position()
-        local wpp = player_opts.waveform_padding_proportion
-        set_video_position(
-            waveform_position[1],
-            waveform_position[2] - 0.5 * wpp * waveform_size[2] / (1 - wpp),
-            waveform_size[1],
-            waveform_size[2] / (1 - wpp)
-        )
-    end
+    --local function set_waveform_position()
+    --    local wpp = player_opts.waveform_padding_proportion
+    --    set_video_position(
+    --        waveform_position[1],
+    --        waveform_position[2] - 0.5 * wpp * waveform_size[2] / (1 - wpp),
+    --        waveform_size[1],
+    --        waveform_size[2] / (1 - wpp)
+    --    )
+    --end
 
     local function set_overlay()
         local _, album = album_from_path(properties["path"])
@@ -1168,7 +1168,8 @@ do
         set_waveform()
         if active then
             time_pos_coarse = math.floor(properties["time-pos"])
-            set_waveform_position()
+            --set_waveform_position()
+            --redraw_waveform()
             redraw_elapsed()
             redraw_times()
             redraw_chapters()
@@ -1218,7 +1219,7 @@ do
         waveform_size = { w, h }
 
         if active then
-            set_waveform_position()
+            --set_waveform_position()
             set_overlay()
             redraw_elapsed()
             redraw_times()
