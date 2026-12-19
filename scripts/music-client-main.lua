@@ -12,7 +12,6 @@ local player_opts = {
     root_dir = 'music',
     thumbs_dir = 'thumbs',
     waveforms_dir = 'waveforms',
-    lyrics_dir = "lyrics",
     albums_file = '', -- for optimization purposes
 
     default_layout = 'BROWSE',
@@ -70,12 +69,11 @@ require 'gallery'
 local g_root_dir = mp.command_native({"expand-path", player_opts.root_dir})
 local g_thumbs_dir = mp.command_native({"expand-path", player_opts.thumbs_dir})
 local g_waveforms_dir = mp.command_native({"expand-path", player_opts.waveforms_dir})
-local g_lyrics_dir = mp.command_native({"expand-path", player_opts.lyrics_dir})
 local g_albums_file = mp.command_native({"expand-path", player_opts.albums_file})
 
 do
     local bad = false
-    for _, p in ipairs({g_root_dir, g_thumbs_dir, g_waveforms_dir, g_lyrics_dir}) do
+    for _, p in ipairs({g_root_dir, g_thumbs_dir, g_waveforms_dir}) do
         local fi = utils.file_info(p)
         if not fi or not fi.is_dir then
             msg.error(string.format("Directory '%s' does not exist", p))
